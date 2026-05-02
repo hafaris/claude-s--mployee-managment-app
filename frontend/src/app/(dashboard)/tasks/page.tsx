@@ -93,6 +93,9 @@ export default function TasksPage() {
               <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded border border-gray-200 shrink-0">
+                      {task.taskRef}
+                    </span>
                     <h3 className="font-medium text-gray-900">{task.title}</h3>
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_CONFIG[task.status].color}`}>
                       {STATUS_CONFIG[task.status].label}

@@ -48,8 +48,37 @@ export interface Task {
   assignee?: { id: number; fullName: string; username: string; position?: string };
   createdBy: { id: number; fullName: string; username: string; position?: string };
   dueDate?: string;
+  completedAt?: string | null;
+  taskRef: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MemberContribution {
+  userId: number;
+  fullName: string;
+  username: string;
+  position: string | null;
+  totalAssigned: number;
+  completed: number;
+  completedOnTime: number;
+  completedLate: number;
+  inProgress: number;
+  todo: number;
+  overdue: number;
+  cancelled: number;
+  completionRate: number;
+  onTimeDeliveryRate: number;
+  performanceScore: number;
+}
+
+export interface TeamReport {
+  teamId: number;
+  teamName: string;
+  totalTasks: number;
+  totalMembers: number;
+  generatedAt: string;
+  memberContributions: MemberContribution[];
 }
 
 export interface AuthState {

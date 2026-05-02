@@ -35,6 +35,7 @@ public class TaskDto {
     @Data
     public static class Response {
         private Long id;
+        private String taskRef;
         private String title;
         private String description;
         private String status;
@@ -43,6 +44,7 @@ public class TaskDto {
         private UserInfo assignee;
         private UserInfo createdBy;
         private LocalDate dueDate;
+        private LocalDateTime completedAt;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
     }

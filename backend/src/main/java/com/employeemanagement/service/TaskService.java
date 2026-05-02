@@ -42,6 +42,9 @@ public class TaskService {
         User creator = userRepository.findByUsername(creatorUsername)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
 
+        Integer maxNumber = taskRepository.findMaxTeamTaskNumberByTeamId(request.getTeamId());
+        int nextNumber = (maxNumber == null ? 0 : maxNumber) + 1;
+
         Task task = Task.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
@@ -50,6 +53,7 @@ public class TaskService {
                 .priority(request.getPriority())
                 .dueDate(request.getDueDate())
                 .status(Task.Status.TODO)
+                .teamTaskNumber(nextNumber)
                 .build();
 
         if (request.getAssigneeId() != null) {
@@ -67,7 +71,12 @@ public class TaskService {
         Task task = findTaskOrThrow(id);
         if (request.getTitle() != null) task.setTitle(request.getTitle());
         if (request.getDescription() != null) task.setDescription(request.getDescription());
-        if (request.getStatus() != null) task.setStatus(request.getStatus());
+        if (request.getStatus() != null) {
+            task.setStatus(request.getStatus());
+            if (request.getStatus() == Task.Status.DONE && task.getCompletedAt() == null) {
+                task.setCompletedAt(java.time.LocalDateTime.now());
+            }
+        }
         if (request.getPriority() != null) task.setPriority(request.getPriority());
         if (request.getDueDate() != null) task.setDueDate(request.getDueDate());
         if (request.getAssigneeId() != null) {
@@ -83,6 +92,9 @@ public class TaskService {
     public TaskDto.Response updateStatus(Long id, Task.Status status) {
         Task task = findTaskOrThrow(id);
         task.setStatus(status);
+        if (status == Task.Status.DONE && task.getCompletedAt() == null) {
+            task.setCompletedAt(java.time.LocalDateTime.now());
+        }
         taskRepository.save(task);
         return toResponse(task);
     }
@@ -92,14 +104,21 @@ public class TaskService {
         taskRepository.deleteById(id);
     }
 
+    private static String teamPrefix(String teamName) {
+        String letters = teamName.replaceAll("[^a-zA-Z]", "");
+        return letters.substring(0, Math.min(3, letters.length())).toUpperCase();
+    }
+
     private TaskDto.Response toResponse(Task task) {
         TaskDto.Response resp = new TaskDto.Response();
         resp.setId(task.getId());
+        resp.setTaskRef(String.format("%s-%03d", teamPrefix(task.getTeam().getName()), task.getTeamTaskNumber()));
         resp.setTitle(task.getTitle());
         resp.setDescription(task.getDescription());
         resp.setStatus(task.getStatus().name());
         resp.setPriority(task.getPriority().name());
         resp.setDueDate(task.getDueDate());
+        resp.setCompletedAt(task.getCompletedAt());
         resp.setCreatedAt(task.getCreatedAt());
         resp.setUpdatedAt(task.getUpdatedAt());
 

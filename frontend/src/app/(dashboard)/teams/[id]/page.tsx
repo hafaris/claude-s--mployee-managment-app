@@ -3,7 +3,88 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import api from '@/lib/api';
-import type { Team, Task, User } from '@/types';
+import type { Team, Task, User, TeamReport, MemberContribution } from '@/types';
+
+function scoreColor(score: number) {
+  if (score >= 80) return 'text-green-600 bg-green-50 border-green-200';
+  if (score >= 60) return 'text-yellow-600 bg-yellow-50 border-yellow-200';
+  if (score >= 40) return 'text-orange-600 bg-orange-50 border-orange-200';
+  return 'text-red-600 bg-red-50 border-red-200';
+}
+
+function barColor(value: number) {
+  if (value >= 80) return 'bg-green-500';
+  if (value >= 60) return 'bg-yellow-400';
+  if (value >= 40) return 'bg-orange-400';
+  return 'bg-red-500';
+}
+
+function ContributionCard({ mc }: { mc: MemberContribution }) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-5">
+      {/* Identity header */}
+      <div className="flex items-center gap-4 mb-4">
+        <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-semibold text-base shrink-0">
+          {mc.fullName.charAt(0)}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-gray-900 text-sm">{mc.fullName}</p>
+          <p className="text-xs text-gray-500">@{mc.username}</p>
+          {mc.position && <p className="text-xs text-gray-400 mt-0.5">{mc.position}</p>}
+        </div>
+        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border shrink-0 ${scoreColor(mc.performanceScore)}`}>
+          {mc.performanceScore.toFixed(1)} score
+        </span>
+      </div>
+
+      {/* Stat boxes */}
+      <div className="grid grid-cols-4 gap-3 mb-4">
+        {[
+          { label: 'Assigned', value: mc.totalAssigned, highlight: false },
+          { label: 'Done', value: mc.completed, highlight: false },
+          { label: 'In Progress', value: mc.inProgress, highlight: false },
+          { label: 'Overdue', value: mc.overdue, highlight: mc.overdue > 0 },
+        ].map((s) => (
+          <div key={s.label} className="bg-gray-50 rounded-lg p-3 text-center">
+            <p className={`text-lg font-bold ${s.highlight ? 'text-red-600' : 'text-gray-900'}`}>{s.value}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Rate bars */}
+      <div className="space-y-2">
+        {[
+          { label: 'Completion Rate', value: mc.completionRate },
+          { label: 'On-Time Delivery', value: mc.onTimeDeliveryRate },
+        ].map((bar) => (
+          <div key={bar.label}>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-gray-500">{bar.label}</span>
+              <span className="text-xs font-medium text-gray-700">{bar.value.toFixed(0)}%</span>
+            </div>
+            <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+              <div className={`h-full rounded-full transition-all ${barColor(bar.value)}`} style={{ width: `${bar.value}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Footer detail */}
+      {mc.totalAssigned > 0 && (
+        <div className="flex items-center gap-3 mt-3 pt-3 border-t border-gray-100 text-xs text-gray-400 flex-wrap">
+          <span>{mc.completedOnTime} on time</span>
+          <span>·</span>
+          <span>{mc.completedLate} late</span>
+          <span>·</span>
+          <span>{mc.todo} to do</span>
+          <span>·</span>
+          <span>{mc.cancelled} cancelled</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const STATUS_CONFIG = {
   TODO: { label: 'To Do', color: 'bg-gray-100 text-gray-700' },
@@ -189,9 +270,13 @@ export default function TeamDetailPage() {
   const [team, setTeam] = useState<Team | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'tasks' | 'members'>('tasks');
+  const [tab, setTab] = useState<'tasks' | 'members' | 'report'>('tasks');
   const [showAddMember, setShowAddMember] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState(false);
+  const [report, setReport] = useState<TeamReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const [reportFetched, setReportFetched] = useState(false);
 
   async function fetchAll() {
     const [teamRes, tasksRes] = await Promise.all([
@@ -204,6 +289,16 @@ export default function TeamDetailPage() {
   }
 
   useEffect(() => { fetchAll(); }, [id]);
+
+  useEffect(() => {
+    if (tab !== 'report' || reportFetched) return;
+    setReportLoading(true);
+    setReportError('');
+    api.get(`/teams/${id}/report`)
+      .then(({ data }) => setReport(data))
+      .catch(() => setReportError('Failed to load report.'))
+      .finally(() => { setReportLoading(false); setReportFetched(true); });
+  }, [tab, id, reportFetched]);
 
   async function updateTaskStatus(taskId: number, status: string) {
     await api.patch(`/tasks/${taskId}/status`, { status });
@@ -302,12 +397,12 @@ export default function TeamDetailPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit mb-6">
-        {(['tasks', 'members'] as const).map((t) => (
+        {(['tasks', 'members', 'report'] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors capitalize ${
               tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
             }`}>
-            {t === 'tasks' ? `Tasks (${tasks.length})` : `Members (${team.memberCount})`}
+            {t === 'tasks' ? `Tasks (${tasks.length})` : t === 'members' ? `Members (${team.memberCount})` : 'Report'}
           </button>
         ))}
       </div>
@@ -329,6 +424,9 @@ export default function TeamDetailPage() {
                     className="bg-white rounded-xl border border-gray-200 p-4 flex items-start gap-4 hover:shadow-sm transition-shadow group">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start gap-2">
+                        <span className="font-mono text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded border border-gray-200 shrink-0 mt-0.5">
+                          {task.taskRef}
+                        </span>
                         <p className="font-medium text-gray-900 text-sm">{task.title}</p>
                         <span className={`text-xs font-medium shrink-0 ${PRIORITY_CONFIG[task.priority as keyof typeof PRIORITY_CONFIG].color}`}>
                           {PRIORITY_CONFIG[task.priority as keyof typeof PRIORITY_CONFIG].label}
@@ -403,6 +501,48 @@ export default function TeamDetailPage() {
           ))}
           {(team.members?.length ?? 0) === 0 && (
             <div className="col-span-3 text-center py-16 text-gray-500">No members yet.</div>
+          )}
+        </div>
+      )}
+
+      {/* Report Tab */}
+      {tab === 'report' && (
+        <div>
+          {reportLoading ? (
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="bg-white rounded-xl border border-gray-200 p-5 animate-pulse">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-10 h-10 rounded-full bg-gray-200 shrink-0" />
+                    <div className="flex-1">
+                      <div className="h-4 bg-gray-200 rounded w-40 mb-2" />
+                      <div className="h-3 bg-gray-100 rounded w-24" />
+                    </div>
+                    <div className="h-7 bg-gray-200 rounded-full w-20" />
+                  </div>
+                  <div className="grid grid-cols-4 gap-3">
+                    {[...Array(4)].map((_, j) => <div key={j} className="h-14 bg-gray-100 rounded-lg" />)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : reportError ? (
+            <div className="text-center py-16">
+              <p className="text-red-500 text-sm">{reportError}</p>
+              <button onClick={() => setReportFetched(false)}
+                className="mt-3 text-sm text-indigo-600 hover:underline">Try again</button>
+            </div>
+          ) : !report || report.memberContributions.length === 0 ? (
+            <div className="text-center py-16 text-gray-500">No contribution data available yet.</div>
+          ) : (
+            <div>
+              <p className="text-xs text-gray-400 mb-4">
+                Generated {new Date(report.generatedAt).toLocaleString()} · {report.totalMembers} members · {report.totalTasks} tasks
+              </p>
+              <div className="space-y-4">
+                {report.memberContributions.map((mc) => <ContributionCard key={mc.userId} mc={mc} />)}
+              </div>
+            </div>
           )}
         </div>
       )}

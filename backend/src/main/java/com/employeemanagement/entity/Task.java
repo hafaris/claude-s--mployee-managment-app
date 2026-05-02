@@ -42,8 +42,14 @@ public class Task {
     @JoinColumn(name = "CREATED_BY_ID", nullable = false)
     private User createdBy;
 
+    @Column(name = "TEAM_TASK_NUMBER", nullable = false)
+    private int teamTaskNumber;
+
     @Column(name = "DUE_DATE")
     private LocalDate dueDate;
+
+    @Column(name = "COMPLETED_AT")
+    private LocalDateTime completedAt;
 
     @Column(name = "CREATED_AT")
     private LocalDateTime createdAt;
