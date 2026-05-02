@@ -1,0 +1,23 @@
+# Maven
+backend/target/
+backend/.mvn/
+backend/*.jar
+
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Environment
+frontend/.env.local
+backend/src/main/resources/application-prod.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.class
+
+# OS
+.DS_Store
+Thumbs.db
